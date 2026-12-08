@@ -72,6 +72,8 @@ class SchemaKey
 
     public const string INPUT_FORMATS = 'inputFormats';
 
+    public const string HEADERS = 'headers';
+
     public const string CONTROLLER = 'controller';
 
     public const string INTERNAL = 'internal';

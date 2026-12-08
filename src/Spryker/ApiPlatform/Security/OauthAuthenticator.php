@@ -86,6 +86,16 @@ class OauthAuthenticator extends AbstractAuthenticator
 
     protected const string PATH_TOKEN = '/token';
 
+    /**
+     * @var array<string>
+     */
+    protected const array IDENTITY_PROVIDER_SIGN_IN_PATH_PATTERNS = [
+        '#^/identity-providers$#',
+        '#^/identity-providers/[^/]+$#',
+        '#^/identity-providers/[^/]+/authorization-requests$#',
+        '#^/identity-providers/[^/]+/access-tokens$#',
+    ];
+
     public function supports(Request $request): ?bool
     {
         $authorizationHeader = $request->headers->get(static::AUTHORIZATION_HEADER);
@@ -100,7 +110,18 @@ class OauthAuthenticator extends AbstractAuthenticator
             return false;
         }
 
-        return true;
+        return !$this->isIdentityProviderSignInPath($path);
+    }
+
+    protected function isIdentityProviderSignInPath(string $path): bool
+    {
+        foreach (static::IDENTITY_PROVIDER_SIGN_IN_PATH_PATTERNS as $pathPattern) {
+            if (preg_match($pathPattern, $path) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function authenticate(Request $request): Passport

@@ -903,6 +903,47 @@ class SchemaParserTest extends Unit
         ];
     }
 
+    public function testGivenOperationWithHeadersWhenParsingThenExtractsHeaders(): void
+    {
+        // Arrange
+        $rawSchema = $this->createPostOperationSchemaWithHeaders(['Cache-Control' => 'no-store', 'Pragma' => 'no-cache']);
+        $parser = $this->createSchemaParser();
+
+        // Act
+        $result = $parser->parse($rawSchema, new SplFileInfo(__FILE__));
+
+        // Assert
+        $this->assertSame(['Cache-Control' => 'no-store', 'Pragma' => 'no-cache'], $result['operations']['Post']['headers']);
+    }
+
+    #[DataProvider('invalidHeadersDataProvider')]
+    public function testGivenOperationWithHeadersThatAreNotAStringMapWhenParsingThenThrowsSchemaValidationException(mixed $headers): void
+    {
+        // Arrange
+        $rawSchema = $this->createPostOperationSchemaWithHeaders($headers);
+        $parser = $this->createSchemaParser();
+
+        // Expect
+        $this->expectException(ApiSchemaValidationException::class);
+        $this->expectExceptionMessage('Operation "Post" headers must map each header name to a string value');
+
+        // Act
+        $parser->parse($rawSchema, new SplFileInfo(__FILE__));
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function invalidHeadersDataProvider(): array
+    {
+        return [
+            'string' => ['no-store'],
+            'list' => [['no-store', 'no-cache']],
+            'integer value' => [['X-Retry-After' => 300]],
+            'nested value' => [['Cache-Control' => ['no-store']]],
+        ];
+    }
+
     public function testGivenOperationWithDenormalizationContextWhenParsingThenExtractsDenormalizationContext(): void
     {
         // Arrange
@@ -1397,5 +1438,23 @@ class SchemaParserTest extends Unit
         $this->tester->getContainer()->set(ValidationGroupMapperInterface::class, $validationGroupMapper);
 
         return $this->tester->getContainer()->get(SchemaParserInterface::class);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function createPostOperationSchemaWithHeaders(mixed $headers): array
+    {
+        return [
+            'resource' => [
+                'name' => 'IdentityProviderAccessTokens',
+                'operations' => [
+                    [
+                        'type' => 'Post',
+                        'headers' => $headers,
+                    ],
+                ],
+            ],
+        ];
     }
 }

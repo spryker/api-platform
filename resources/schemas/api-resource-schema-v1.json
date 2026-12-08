@@ -96,6 +96,19 @@
                                         "json": ["application/json"]
                                     }
                                 ]
+                            },
+                            "headers": {
+                                "type": "object",
+                                "description": "Response headers that API Platform adds to the successful response of this operation, for every HTTP method. Use it for a POST, for example a token response: 'cacheHeaders' applies only to GET and HEAD. A value that is not a string fails api:generate.",
+                                "additionalProperties": {
+                                    "type": "string"
+                                },
+                                "examples": [
+                                    {
+                                        "Cache-Control": "no-store",
+                                        "Pragma": "no-cache"
+                                    }
+                                ]
                             }
                         },
                         "additionalProperties": true

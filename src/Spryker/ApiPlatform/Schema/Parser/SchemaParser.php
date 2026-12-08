@@ -347,6 +347,12 @@ class SchemaParser implements SchemaParserInterface
                 $normalizedOperation['denormalizationContext'] = $operation['denormalizationContext'];
             }
 
+            $headers = $this->normalizeOperationHeaders($operation, (string)($operationName ?? $operationType), $filePath);
+
+            if ($headers !== []) {
+                $normalizedOperation[SchemaKey::HEADERS] = $headers;
+            }
+
             if (array_key_exists('read', $operation)) {
                 $normalizedOperation['read'] = (bool)$operation['read'];
             }
@@ -376,6 +382,41 @@ class SchemaParser implements SchemaParserInterface
         }
 
         return $normalized;
+    }
+
+    /**
+     * @param array<string, mixed> $operation
+     *
+     * @throws \Spryker\ApiPlatform\Exception\ApiSchemaValidationException
+     *
+     * @return array<string, string>
+     */
+    protected function normalizeOperationHeaders(array $operation, string $operationName, string $filePath): array
+    {
+        $headers = $operation[SchemaKey::HEADERS] ?? [];
+
+        if (!is_array($headers) || !$this->isStringMap($headers)) {
+            throw new ApiSchemaValidationException(
+                sprintf('Operation "%s" headers must map each header name to a string value', $operationName),
+                $filePath,
+            );
+        }
+
+        return $headers;
+    }
+
+    /**
+     * @param array<mixed> $values
+     */
+    protected function isStringMap(array $values): bool
+    {
+        foreach ($values as $key => $value) {
+            if (!is_string($key) || !is_string($value)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

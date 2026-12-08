@@ -18,8 +18,9 @@ use ArrayObject;
 /**
  * Attaches to every 4xx/5xx and `default` response of an operation the {@see GlueApiErrorSchema} under each error
  * format, the status-specific examples and, where the resource YAML declared no description or API Platform's
- * factory left its own text, the Glue description. Content an author wrote by hand — anything not referencing API
- * Platform's own error schemas — is kept as is.
+ * factory left its own text, the Glue description. Content an author wrote by hand — a schema other than API
+ * Platform's own error schemas — is kept as is. Content without a schema, such as the examples the resource generator
+ * writes for declared error codes, is documented like a response without content and keeps its examples.
  */
 class ErrorResponseDocumenter
 {
@@ -35,6 +36,10 @@ class ErrorResponseDocumenter
     protected const array API_PLATFORM_DESCRIPTIONS = ['Invalid input', 'Forbidden', 'Not found', 'Unprocessable entity', 'An error occurred', 'Unexpected error'];
 
     protected const int FIRST_ERROR_STATUS = 400;
+
+    protected const string MEDIA_TYPE_KEY_SCHEMA = 'schema';
+
+    protected const string MEDIA_TYPE_KEY_EXAMPLES = 'examples';
 
     /**
      * @var array<string>
@@ -85,13 +90,48 @@ class ErrorResponseDocumenter
             return true;
         }
 
+        $hasHandWrittenSchema = false;
+
         foreach ($content as $mediaType) {
             if ($this->schemaReferenceResolver->isApiPlatformErrorSchema($mediaType)) {
                 return true;
             }
+
+            $hasHandWrittenSchema = $hasHandWrittenSchema || $this->hasSchema($mediaType);
         }
 
-        return false;
+        return !$hasHandWrittenSchema;
+    }
+
+    protected function hasSchema(mixed $mediaType): bool
+    {
+        if ($mediaType instanceof MediaType) {
+            return $mediaType->getSchema() !== null;
+        }
+
+        return is_array($mediaType) && isset($mediaType[static::MEDIA_TYPE_KEY_SCHEMA]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function getDeclaredExamples(Response $response): array
+    {
+        $declaredExamples = [];
+
+        foreach ($response->getContent() ?? [] as $mediaType) {
+            $examples = $mediaType instanceof MediaType ? $mediaType->getExamples() : ($mediaType[static::MEDIA_TYPE_KEY_EXAMPLES] ?? null);
+
+            if ($examples instanceof ArrayObject) {
+                $examples = $examples->getArrayCopy();
+            }
+
+            if (is_array($examples)) {
+                $declaredExamples += $examples;
+            }
+        }
+
+        return $declaredExamples;
     }
 
     /**
@@ -103,6 +143,7 @@ class ErrorResponseDocumenter
         $examples = $isDefault
             ? $this->errorResponseBuilder->buildDefaultExamples($httpOperation)
             : $this->errorResponseBuilder->buildExamples((int)$status, $httpOperation, $requiredAttributes);
+        $examples = new ArrayObject(array_replace($examples->getArrayCopy(), $this->getDeclaredExamples($response)));
 
         /** @var \ArrayObject<string, \ApiPlatform\OpenApi\Model\MediaType> $content */
         $content = new ArrayObject();

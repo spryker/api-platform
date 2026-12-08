@@ -781,6 +781,28 @@ class ResourceAttributeGeneratorTest extends Unit
         $this->assertStringNotContainsString('inputFormats:', $result);
     }
 
+    public function testGivenAnOperationDeclaringHeadersWhenGeneratingThenTheyAreRenderedAsTheHeadersParameter(): void
+    {
+        // Arrange
+        $schema = [
+            'name' => 'IdentityProviderAccessTokens',
+            'shortName' => 'identity-provider-access-tokens',
+            'operations' => [
+                'Post' => [
+                    'type' => 'Post',
+                    'headers' => ['Cache-Control' => 'no-store', 'Pragma' => 'no-cache'],
+                ],
+            ],
+        ];
+        $uses = [];
+
+        // Act
+        $result = $this->createResourceAttributeGenerator()->generate($schema, $uses);
+
+        // Assert
+        $this->assertStringContainsString("headers: ['Cache-Control' => 'no-store', 'Pragma' => 'no-cache']", $result);
+    }
+
     public function testGivenAnOperationMarkedInternalWhenGeneratingThenTheFlagRidesInExtraProperties(): void
     {
         // Arrange

@@ -577,9 +577,7 @@ class ResourceAttributeGenerator
             $parameters['denormalizationContext'] = $operation['denormalizationContext'];
         }
 
-        if (isset($operation['status']) && is_int($operation['status'])) {
-            $parameters['status'] = $operation['status'];
-        }
+        $parameters = $this->addResponseParameters($operation, $parameters);
 
         if (array_key_exists('read', $operation) && is_bool($operation['read'])) {
             $parameters['read'] = $operation['read'];
@@ -593,6 +591,25 @@ class ResourceAttributeGenerator
 
         if ($extraProperties !== []) {
             $parameters['extraProperties'] = $extraProperties;
+        }
+
+        return $parameters;
+    }
+
+    /**
+     * @param array<string, mixed> $operation
+     * @param array<string, mixed> $parameters
+     *
+     * @return array<string, mixed>
+     */
+    protected function addResponseParameters(array $operation, array $parameters): array
+    {
+        if (isset($operation['status']) && is_int($operation['status'])) {
+            $parameters['status'] = $operation['status'];
+        }
+
+        if (isset($operation[SchemaKey::HEADERS]) && is_array($operation[SchemaKey::HEADERS]) && $operation[SchemaKey::HEADERS] !== []) {
+            $parameters['headers'] = $operation[SchemaKey::HEADERS];
         }
 
         return $parameters;

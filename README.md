@@ -184,6 +184,25 @@ document:
 Because the schema is built per operation, a write-only resource (no `.jsonapi` read schema) is covered
 by the same path, and no definition is left orphaned.
 
+## Response headers of an operation
+
+`headers` adds fixed headers to the successful response of an operation. API Platform's `RespondProcessor`
+sets them for every HTTP method. A token endpoint uses it to forbid caching (RFC 6749 §5.1):
+
+```yaml
+operations:
+    - type: Post
+      uriTemplate: '/identity-providers/{identityProvider}/access-tokens'
+      headers:
+          Cache-Control: no-store
+          Pragma: no-cache
+```
+
+Use `headers`, not `cacheHeaders`, on a write operation: `cacheHeaders` applies only to `GET` and `HEAD`.
+Symfony adds `private` to a `Cache-Control` without `public`, so the response has `no-store, private`.
+An error response does not get these headers. Each value must be a string; any other shape fails
+`api:generate`.
+
 ## Per-operation write scope (serialization groups)
 
 `#[ApiProperty(writable: ...)]` is one flag for the whole resource, so a property that only one write
