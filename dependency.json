@@ -1,6 +1,5 @@
 {
     "include": {
-        "api-platform/api-pack": "Required for the ApiPlatform.",
         "api-platform/hal": "Required for the ApiPlatform.",
         "api-platform/json-api": "Required for the ApiPlatform.",
         "api-platform/metadata": "Required for the ApiPlatform.",
@@ -11,8 +10,15 @@
         "symfony/console": "Required for the ApiPlatform.",
         "symfony/expression-language": "Required for the ApiPlatform.",
         "symfony/finder": "Required for the ApiPlatform.",
+        "symfony/framework-bundle": "Required for the ApiPlatform: projects register FrameworkBundle in the Glue bundles.php to run API Platform. Was installed through api-platform/api-pack before.",
         "symfony/http-kernel": "Required for the ApiPlatform.",
         "symfony/security-bundle": "Required for the ApiPlatform.",
+        "symfony/twig-bundle": "Required for the API documentation UI (Swagger UI, ReDoc): projects register TwigBundle in the Glue bundles.php. Was installed through api-platform/api-pack before.",
         "symfony/yaml": "Required for the ApiPlatform."
+    },
+    "exclude": {
+        "api-platform/api-pack": "Not used: the Doctrine integration of API Platform is disabled.",
+        "api-platform/doctrine-common": "Not used: the Doctrine integration of API Platform is disabled.",
+        "api-platform/doctrine-orm": "Not used: the Doctrine integration of API Platform is disabled."
     }
 }

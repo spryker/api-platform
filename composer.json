@@ -4,9 +4,6 @@
     "description": "ApiPlatform module",
     "license": "proprietary",
     "require": {
-        "api-platform/api-pack": "^1.4.0",
-        "api-platform/doctrine-common": "^4.3.0 || ^5.0.6",
-        "api-platform/doctrine-orm": "^4.3.0 || ^5.0.6",
         "api-platform/documentation": "^4.3.0 || ^5.0.6",
         "api-platform/hal": "^4.3.0 || ^5.0.6",
         "api-platform/http-cache": "^4.3.0 || ^5.0.6",
@@ -33,13 +30,16 @@
         "spryker/messenger": "^3.0.0",
         "spryker/oauth": "^2.0.0",
         "spryker/store": "^1.0.0",
+        "spryker/symfony": "^3.0.0",
         "spryker/transfer": "^3.27.0",
         "symfony/config": "^6.0.0 || ^7.4.0",
         "symfony/console": "^6.0.0 || ^7.4.0",
         "symfony/expression-language": "^6.0.0 || ^7.4.0",
         "symfony/finder": "^6.0.0 || ^7.4.0",
+        "symfony/framework-bundle": "^6.4.0 || ^7.4.0",
         "symfony/http-kernel": "^6.0.0 || ^7.4.0",
         "symfony/security-bundle": "^6.0.0 || ^7.4.0",
+        "symfony/twig-bundle": "^6.4.0 || ^7.4.0",
         "symfony/yaml": "^6.0.0 || ^7.4.0"
     },
     "require-dev": {
@@ -61,11 +61,9 @@
         "spryker/publisher": "*",
         "spryker/queue": "*",
         "spryker/storage-database": "*",
-        "spryker/symfony": "*",
         "spryker/testify": "*",
         "spryker/user": "*",
-        "spryker/zed-request": "*",
-        "symfony/framework-bundle": "*"
+        "spryker/zed-request": "*"
     },
     "suggest": {
         "api-platform/mcp": "Required to expose resource operations as MCP tools.",
