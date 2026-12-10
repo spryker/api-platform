@@ -45,6 +45,8 @@ class McpOperationToolProcessor implements ProcessorInterface
 
     public const string SOURCE_OPERATION_QUERY_PARAMETER_NAMES = 'queryParameterNames';
 
+    public const string EXTRA_PROPERTY_TOOL_NAME = 'mcpToolName';
+
     protected const string OPERATION_NAMESPACE = 'ApiPlatform\\Metadata';
 
     protected const string URI_TEMPLATE_FORMAT_SUFFIX = '{._format}';
@@ -106,6 +108,10 @@ class McpOperationToolProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): ?object
     {
         $sourceOperation = $this->getSourceOperation($operation);
+        $sourceOperation = $sourceOperation->withExtraProperties([
+            ...($sourceOperation->getExtraProperties() ?? []),
+            static::EXTRA_PROPERTY_TOOL_NAME => $operation->getName(),
+        ]);
         $arguments = $this->extractArguments($data);
         $sourceUriVariables = array_intersect_key($arguments, $sourceOperation->getUriVariables() ?? []);
         $request = $this->createOperationRequest(

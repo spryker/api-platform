@@ -86,6 +86,24 @@ class McpOperationToolProcessorTest extends Unit
         $this->assertSame($mcpRequest, $requestStack->getCurrentRequest());
     }
 
+    public function testGivenAToolWhenProcessingThenTheSourceOperationCarriesTheToolName(): void
+    {
+        // Arrange
+        $mcpRequest = $this->createMcpRequest();
+        $processor = $this->createProcessor($this->createRequestStack($mcpRequest), fn (Request $request): array => []);
+
+        // Act
+        $processor->process(
+            $this->createInput([]),
+            $this->createMcpTool('GetCollection', static::URI_TEMPLATE_COLLECTION),
+            [],
+            ['request' => $mcpRequest],
+        );
+
+        // Assert
+        $this->assertSame('things', $this->providedOperation->getExtraProperties()[McpOperationToolProcessor::EXTRA_PROPERTY_TOOL_NAME]);
+    }
+
     public function testGivenRenamedArgumentsWhenProcessingThenTheSourceOperationReadsThemUnderTheirQueryParameterNames(): void
     {
         // Arrange

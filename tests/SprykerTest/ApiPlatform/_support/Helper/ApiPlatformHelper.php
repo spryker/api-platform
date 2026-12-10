@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace SprykerTest\ApiPlatform\Helper;
 
+use Codeception\Exception\ModuleConfigException;
 use Codeception\Module;
 use Codeception\Test\TestCaseWrapper;
 use Codeception\TestInterface;
@@ -34,6 +35,21 @@ use Symfony\Component\Filesystem\Filesystem;
  * - Uses pre-generated resources from src/Generated/Api/
  * - Faster test execution for project-level testing
  *
+ * `bundles` adds bundles to the test kernel on top of the application's `config/<App>/bundles.php`:
+ * ```yaml
+ *     - \SprykerTest\ApiPlatform\Helper\ApiPlatformHelper:
+ *         bundles:
+ *             - SprykerFeature\Glue\AgenticCommerce\AgenticCommerceBundle
+ * ```
+ *
+ * `packages` loads package config files in place of the application's `config/<App>/packages/` file of the same name,
+ * or next to them when it has none. Paths are relative to the suite's codeception.yml:
+ * ```yaml
+ *     - \SprykerTest\ApiPlatform\Helper\ApiPlatformHelper:
+ *         packages:
+ *             - ../../../../_data/GlueStorefront/packages/security.php
+ * ```
+ *
  * Core mode:
  * ```yaml
  * modules:
@@ -58,6 +74,8 @@ class ApiPlatformHelper extends Module
         'debug' => null,
         'bootOnce' => null,
         'reuseApplicationContainer' => null,
+        'bundles' => [],
+        'packages' => [],
     ];
 
     /**
@@ -84,6 +102,33 @@ class ApiPlatformHelper extends Module
         if ($this->config['reuseApplicationContainer'] !== null) {
             TestModeConfiguration::setReuseApplicationContainer((bool)$this->config['reuseApplicationContainer']);
         }
+
+        TestModeConfiguration::setAdditionalBundles($this->config['bundles']);
+        TestModeConfiguration::setPackageConfigFiles($this->resolvePackageConfigFiles($this->config['packages']));
+    }
+
+    /**
+     * @param list<string> $packageConfigFiles
+     *
+     * @throws \Codeception\Exception\ModuleConfigException
+     *
+     * @return list<string>
+     */
+    protected function resolvePackageConfigFiles(array $packageConfigFiles): array
+    {
+        $resolvedPackageConfigFiles = [];
+
+        foreach ($packageConfigFiles as $packageConfigFile) {
+            $resolvedPackageConfigFile = realpath(codecept_root_dir($packageConfigFile));
+
+            if ($resolvedPackageConfigFile === false) {
+                throw new ModuleConfigException(static::class, sprintf('The package config file "%s" does not exist.', $packageConfigFile));
+            }
+
+            $resolvedPackageConfigFiles[] = $resolvedPackageConfigFile;
+        }
+
+        return $resolvedPackageConfigFiles;
     }
 
     public function _before(TestInterface $test): void

@@ -10,22 +10,27 @@ declare(strict_types=1);
 namespace SprykerTest\ApiPlatform\Test;
 
 use ApiPlatform\Symfony\Security\ResourceAccessChecker;
+use LogicException;
+use ReflectionMethod;
 use ReflectionProperty;
 use Spryker\ApiPlatform\DependencyInjection\Compiler\ApiClassAutoDiscoveryPass;
 use Spryker\ApiPlatform\DependencyInjection\Compiler\SchemaServiceRegistrationPass;
 use Spryker\Service\Container\Pass\StackResolverPass;
 use Spryker\Service\Container\ProxyFactory;
+use Spryker\Shared\Application\Kernel;
 use SprykerTest\ApiPlatform\DependencyInjection\Compiler\FilterApiResourcesByTypePass;
 use SprykerTest\ApiPlatform\DependencyInjection\Compiler\RegisterGeneratedResourcesPass;
 use SprykerTest\ApiPlatform\DependencyInjection\Compiler\SuppressUnresolvableServicesPass;
 use SprykerTest\ApiPlatform\Test\Security\CustomerProvider;
 use SprykerTest\ApiPlatform\Test\Security\TokenAuthenticator;
 use SprykerTest\Shared\Testify\Helper\Kernel\TestKernel;
+use Symfony\Component\Config\Loader\FileLoader;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpKernel\HttpKernel;
@@ -124,10 +129,64 @@ class ApiTestKernel extends TestKernel
     public function getCacheDir(): string
     {
         if (TestModeConfiguration::isProjectMode()) {
-            return parent::getCacheDir();
+            return $this->getProjectModeCacheDir();
         }
 
         return $this->getCoreModeCacheDir();
+    }
+
+    protected function getProjectModeCacheDir(): string
+    {
+        $kernelAdditionsKey = TestModeConfiguration::getKernelAdditionsKey();
+
+        if ($kernelAdditionsKey === '') {
+            return parent::getCacheDir();
+        }
+
+        return sprintf('%s/%s', parent::getCacheDir(), $kernelAdditionsKey);
+    }
+
+    /**
+     * @throws \LogicException
+     */
+    protected function configureContainer(ContainerConfigurator $container, LoaderInterface $loader, ContainerBuilder $builder): void
+    {
+        $packageConfigFiles = TestModeConfiguration::getPackageConfigFiles();
+
+        if ($packageConfigFiles === []) {
+            parent::configureContainer($container, $loader, $builder);
+
+            return;
+        }
+
+        $fileLoader = $loader->getResolver()->resolve($packageConfigFiles[0]);
+
+        if (!$fileLoader instanceof FileLoader) {
+            throw new LogicException(sprintf('No file loader handles the package config file "%s".', $packageConfigFiles[0]));
+        }
+
+        $configDir = (string)(new ReflectionMethod(Kernel::class, 'getConfigDir'))->invoke($this);
+        $replacedPackageConfigFiles = array_values(array_filter(array_map(
+            static fn (string $packageConfigFile): string => sprintf('%s/packages/%s', $configDir, basename($packageConfigFile)),
+            $packageConfigFiles,
+        ), 'is_file'));
+
+        $fileLoader->import($configDir . '/{packages}/*.{php,yaml}', null, false, null, $replacedPackageConfigFiles);
+        $fileLoader->import($configDir . '/{packages}/' . $this->environment . '/*.{php,yaml}');
+
+        foreach ($packageConfigFiles as $packageConfigFile) {
+            $fileLoader->import($packageConfigFile);
+        }
+
+        if (is_file($configDir . '/services.yaml')) {
+            $fileLoader->import($configDir . '/services.yaml');
+            $fileLoader->import($configDir . '/{services}_' . $this->environment . '.yaml');
+
+            return;
+        }
+
+        $fileLoader->import($configDir . '/{services,ApplicationServices,*Services}.php');
+        $fileLoader->import($configDir . '/{services,ApplicationServices,*Services}_' . $this->environment . '.php');
     }
 
     protected function getCoreModeCacheDir(): string

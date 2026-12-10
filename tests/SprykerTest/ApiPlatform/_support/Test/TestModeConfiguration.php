@@ -32,6 +32,16 @@ class TestModeConfiguration
 
     protected static ?bool $reuseApplicationContainer = null;
 
+    /**
+     * @var array<class-string>
+     */
+    protected static array $additionalBundles = [];
+
+    /**
+     * @var list<string>
+     */
+    protected static array $packageConfigFiles = [];
+
     public static function setTestMode(TestMode $mode): void
     {
         static::$testMode = $mode;
@@ -77,6 +87,47 @@ class TestModeConfiguration
     }
 
     /**
+     * @param array<class-string> $additionalBundles
+     */
+    public static function setAdditionalBundles(array $additionalBundles): void
+    {
+        static::$additionalBundles = $additionalBundles;
+    }
+
+    /**
+     * @return array<class-string>
+     */
+    public static function getAdditionalBundles(): array
+    {
+        return static::$additionalBundles;
+    }
+
+    /**
+     * @param list<string> $packageConfigFiles
+     */
+    public static function setPackageConfigFiles(array $packageConfigFiles): void
+    {
+        static::$packageConfigFiles = $packageConfigFiles;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function getPackageConfigFiles(): array
+    {
+        return static::$packageConfigFiles;
+    }
+
+    public static function getKernelAdditionsKey(): string
+    {
+        if (static::$additionalBundles === [] && static::$packageConfigFiles === []) {
+            return '';
+        }
+
+        return substr(hash('sha256', (string)json_encode([static::$additionalBundles, static::$packageConfigFiles])), 0, 12);
+    }
+
+    /**
      * Default mode is 'project' when not explicitly configured.
      */
     public static function getTestMode(): TestMode
@@ -100,5 +151,7 @@ class TestModeConfiguration
         static::$debug = null;
         static::$bootOnce = null;
         static::$reuseApplicationContainer = null;
+        static::$additionalBundles = [];
+        static::$packageConfigFiles = [];
     }
 }

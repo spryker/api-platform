@@ -949,7 +949,9 @@ abstract class AbstractApiTestCase extends Unit
      */
     public static function getTestKernelBundles(): array
     {
-        return static::getApplicationBundles() ?: static::getMinimalKernelBundles();
+        $bundles = static::getApplicationBundles() ?: static::getMinimalKernelBundles();
+
+        return array_values(array_unique([...$bundles, ...TestModeConfiguration::getAdditionalBundles()]));
     }
 
     /**
