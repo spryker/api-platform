@@ -30,17 +30,24 @@ trait NestedValidationAssertionsTrait
      */
     protected function assertNestedViolations(Response $response, string $objectPath, array $expectedByPath): void
     {
-        $details = $this->violationDetails($response);
-
         foreach ($expectedByPath as $path => $messages) {
-            foreach ((array)$messages as $message) {
-                $this->assertContains(
-                    sprintf('%s.%s => %s', $objectPath, $path, $message),
-                    $details,
-                    sprintf('Expected a violation for "%s". Got: %s', $path, implode(' | ', $details)),
-                );
-            }
+            $this->assertOnlyViolations($response, $objectPath . '.' . $path, (array)$messages);
         }
+    }
+
+    /**
+     * @param array<string> $messages
+     */
+    protected function assertOnlyViolations(Response $response, string $path, array $messages): void
+    {
+        $details = $this->violationDetails($response);
+        $pathPrefix = $path . ' => ';
+
+        $this->assertEqualsCanonicalizing(
+            array_map(static fn (string $message): string => $pathPrefix . $message, $messages),
+            array_values(array_filter($details, static fn (string $detail): bool => str_starts_with($detail, $pathPrefix))),
+            sprintf('Expected exactly these violations for "%s". Got: %s', $path, implode(' | ', $details)),
+        );
     }
 
     /**

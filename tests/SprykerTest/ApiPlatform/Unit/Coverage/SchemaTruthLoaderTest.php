@@ -35,6 +35,7 @@ use SprykerTest\ApiPlatform\Unit\Coverage\Fixture\IncludesFixtureResource;
 use SprykerTest\ApiPlatform\Unit\Coverage\Fixture\OwnershipSecuredFixtureResource;
 use SprykerTest\ApiPlatform\Unit\Coverage\Fixture\ResponseAttributesFixtureResource;
 use SprykerTest\ApiPlatform\Unit\Coverage\Fixture\RestorePasswordShapeFixtureResource;
+use SprykerTest\ApiPlatform\Unit\Coverage\Fixture\SequentialValidationFixtureResource;
 use SprykerTest\ApiPlatform\Unit\Coverage\Fixture\SharedErrorCodesFixtureResource;
 use SprykerTest\ApiPlatform\Unit\Coverage\Fixture\SyntheticIdentifierFixtureResource;
 use SprykerTest\ApiPlatform\Unit\Coverage\Fixture\UndeclaredResponsesFixtureResource;
@@ -422,6 +423,31 @@ class SchemaTruthLoaderTest extends Unit
                 'wishlist-items.productConfigurationInstance.prices.volumePrices.quantity.Type',
             ],
             $priceKeys,
+        );
+    }
+
+    public function testGivenSequentiallyConstraintsWhenLoadingThenEveryNestedRuleEntersTheTruthSetUnderItsField(): void
+    {
+        // Arrange
+        $loader = ContractCoverageFactory::createSchemaTruthLoader();
+
+        // Act
+        $truthSet = $loader->load([SequentialValidationFixtureResource::class]);
+
+        // Assert
+        $validationKeys = $this->validationKeys($truthSet->validationConstraints);
+        sort($validationKeys);
+        $this->assertSame(
+            [
+                'sequential-values.rows.item.GreaterThanOrEqual on PATCH /sequential-values/{reference}',
+                'sequential-values.rows.item.NotBlank on PATCH /sequential-values/{reference}',
+                'sequential-values.rows.item.Type on PATCH /sequential-values/{reference}',
+                'sequential-values.value.PositiveOrZero on PATCH /sequential-values/{reference}',
+                'sequential-values.value.Type on PATCH /sequential-values/{reference}',
+                'sequential-values.valueMap.PositiveOrZero on PATCH /sequential-values/{reference}',
+                'sequential-values.valueMap.Type on PATCH /sequential-values/{reference}',
+            ],
+            $validationKeys,
         );
     }
 

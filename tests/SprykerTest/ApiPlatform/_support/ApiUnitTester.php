@@ -30,4 +30,8 @@ use Codeception\Actor;
 class ApiUnitTester extends Actor
 {
     use _generated\ApiUnitTesterActions;
+
+    public const string VALIDATION_GROUP_CREATE = 'values:create';
+
+    public const string VALIDATION_GROUP_UPDATE = 'values:update';
 }

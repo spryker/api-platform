@@ -12,6 +12,7 @@ namespace SprykerTest\ApiPlatform\Unit\EventSubscriber;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
+use Codeception\Attribute\DataProvider;
 use Codeception\Test\Unit;
 use ReflectionMethod;
 use Spryker\ApiPlatform\EventSubscriber\GlueApiExceptionSubscriber;
@@ -467,6 +468,42 @@ class GlueApiExceptionSubscriberOnKernelResponseTest extends Unit
         // Assert
         $this->assertContains('billingAddress.salutation => This value should not be blank.', $details);
         $this->assertContains('shipment.idShipmentMethod => This field is missing.', $details);
+    }
+
+    #[DataProvider('mapKeyProvider')]
+    public function testGivenConcatenatedMapEntryErrorDetailWhenOnKernelResponseThenEachViolationBecomesItsOwnArrowFormattedError(string $mapKey): void
+    {
+        // Arrange
+        $resource = new class {
+            public array $valueMap = [];
+        };
+        $request = $this->createRequest(get_class($resource), ['valueMap' => [$mapKey => 'abc']]);
+        $response = $this->createUnprocessableResponse([
+            ['code' => '901', 'status' => Response::HTTP_UNPROCESSABLE_ENTITY, 'detail' => "valueMap[$mapKey]: This value should be of type numeric.\nvalueMap[$mapKey]: This value should be either positive or zero."],
+        ]);
+        $event = $this->createResponseEvent($request, $response);
+
+        // Act
+        $this->createSubscriber()->onKernelResponse($event);
+
+        // Assert
+        $this->assertSame(
+            ["valueMap.$mapKey => This value should be of type numeric.", "valueMap.$mapKey => This value should be either positive or zero."],
+            $this->extractDetails($event),
+        );
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function mapKeyProvider(): array
+    {
+        return [
+            'key with a dash' => ['any-group-key'],
+            'key with dots' => ['first.second'],
+            'key with a colon and a space' => ['first: second'],
+            'key with spaces' => ['first second'],
+        ];
     }
 
     public function testGivenFieldNotInRequestBodyWhenOnKernelResponseThenDetailBecomesFieldMissing(): void

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace SprykerTest\ApiPlatform\Unit\Generator;
 
+use Codeception\Attribute\DataProvider;
 use Codeception\Test\Unit;
 use ReflectionMethod;
 use Spryker\ApiPlatform\Exception\ApiSchemaGenerationException;
@@ -28,6 +29,16 @@ use SprykerTest\ApiPlatform\ApiUnitTester;
  */
 class ClassGeneratorTest extends Unit
 {
+    protected const string SEQUENTIAL_VALIDATION_GROUP = 'sequences:update';
+
+    protected const string SEQUENTIAL_GROUPS_ARGUMENT = "groups: ['" . self::SEQUENTIAL_VALIDATION_GROUP . "']";
+
+    protected const string SEQUENTIALLY_ARGUMENTS = "constraints: [new Assert\\Type(type: 'numeric', " . self::SEQUENTIAL_GROUPS_ARGUMENT . '), new Assert\\PositiveOrZero(' . self::SEQUENTIAL_GROUPS_ARGUMENT . ')], ' . self::SEQUENTIAL_GROUPS_ARGUMENT;
+
+    protected const string OPTIONAL_PAYLOAD_ARGUMENT = "payload: ['source' => 'optional']";
+
+    protected const string OPTIONAL_SEQUENTIALLY_ARGUMENTS = "constraints: [new Assert\\Type(type: 'numeric', " . self::OPTIONAL_PAYLOAD_ARGUMENT . ', ' . self::SEQUENTIAL_GROUPS_ARGUMENT . '), new Assert\\PositiveOrZero(' . self::OPTIONAL_PAYLOAD_ARGUMENT . ', ' . self::SEQUENTIAL_GROUPS_ARGUMENT . ')], ' . self::SEQUENTIAL_GROUPS_ARGUMENT;
+
     protected ApiUnitTester $tester;
 
     public function testGivenSchemaWhenGeneratingThenReturnsPhpClass(): void
@@ -1006,5 +1017,135 @@ class ClassGeneratorTest extends Unit
         // Assert
         $this->assertStringContainsString('#[Assert\Valid(', $code);
         $this->assertStringNotContainsString('#[Assert\Collection(', $code);
+    }
+
+    /**
+     * @param array<mixed> $valueConstraints
+     */
+    #[DataProvider('sequentiallyPlacementProvider')]
+    public function testGivenSequentiallyConstraintWhenGeneratingThenEveryNestedConstraintCarriesTheOperationGroup(
+        array $valueConstraints,
+        string $expectedAttribute
+    ): void {
+        // Arrange
+        $schema = $this->buildSequenceSchema(['type' => 'string'], $valueConstraints);
+        $generator = $this->createClassGeneratorWithMapper($this->createValidationGroupMapper(static::SEQUENTIAL_VALIDATION_GROUP));
+
+        // Act
+        $result = $generator->generate($schema, 'Storefront');
+
+        // Assert
+        $this->assertStringContainsString($expectedAttribute, $result);
+    }
+
+    /**
+     * @return array<string, array{0: array<mixed>, 1: string}>
+     */
+    public static function sequentiallyPlacementProvider(): array
+    {
+        $sequentiallyConstraint = static::buildSequentiallyConstraint();
+        $nestedSequentially = 'new Assert\\Sequentially(' . static::SEQUENTIALLY_ARGUMENTS . ')';
+
+        return [
+            'on the property' => [
+                [$sequentiallyConstraint],
+                '#[Assert\\Sequentially(' . static::SEQUENTIALLY_ARGUMENTS . ')]',
+            ],
+            'inside Optional' => [
+                [['Optional' => ['constraints' => [$sequentiallyConstraint]]]],
+                '#[Assert\\Sequentially(' . static::OPTIONAL_SEQUENTIALLY_ARGUMENTS . ')]',
+            ],
+            'inside All' => [
+                [['All' => ['constraints' => [$sequentiallyConstraint]]]],
+                '#[Assert\\All(constraints: [' . $nestedSequentially . '], ' . static::SEQUENTIAL_GROUPS_ARGUMENT . ')]',
+            ],
+            'inside a Collection field' => [
+                [['All' => ['constraints' => [['Collection' => ['fields' => ['item' => [$sequentiallyConstraint]]]]]]]],
+                "#[Assert\\All(constraints: [new Assert\\Collection(fields: ['item' => [" . $nestedSequentially . ']], ' . static::SEQUENTIAL_GROUPS_ARGUMENT . ')], ' . static::SEQUENTIAL_GROUPS_ARGUMENT . ')]',
+            ],
+        ];
+    }
+
+    #[DataProvider('optionalSequentiallyRuleProvider')]
+    public function testGivenOptionalSequentiallyWhenGeneratingThenEveryNestedRuleCarriesTheOptionalPayload(
+        mixed $nestedRule,
+        string $expectedNestedRule
+    ): void {
+        // Arrange
+        $schema = $this->buildSequenceSchema(['type' => 'string'], [['Optional' => ['constraints' => [['Sequentially' => ['constraints' => [$nestedRule]]]]]]]);
+        $generator = $this->createClassGeneratorWithMapper($this->createValidationGroupMapper(static::SEQUENTIAL_VALIDATION_GROUP));
+
+        // Act
+        $result = $generator->generate($schema, 'Storefront');
+
+        // Assert
+        $this->assertStringContainsString('#[Assert\\Sequentially(constraints: [' . $expectedNestedRule . '], ' . static::SEQUENTIAL_GROUPS_ARGUMENT . ')]', $result);
+    }
+
+    /**
+     * @return array<string, array{0: mixed, 1: string}>
+     */
+    public static function optionalSequentiallyRuleProvider(): array
+    {
+        $optionalArguments = static::OPTIONAL_PAYLOAD_ARGUMENT . ', ' . static::SEQUENTIAL_GROUPS_ARGUMENT;
+
+        return [
+            'short-form rule' => [
+                'NotBlank',
+                'new Assert\\NotBlank(' . $optionalArguments . ')',
+            ],
+            'rule without options' => [
+                ['NotBlank' => null],
+                'new Assert\\NotBlank(' . $optionalArguments . ')',
+            ],
+            'rule with its own payload' => [
+                ['Type' => ['type' => 'numeric', 'payload' => ['severity' => 'error']]],
+                "new Assert\\Type(type: 'numeric', payload: ['severity' => 'error', 'source' => 'optional'], " . static::SEQUENTIAL_GROUPS_ARGUMENT . ')',
+            ],
+        ];
+    }
+
+    public function testGivenSequentiallyInACollectionOnAnObjectPropertyWhenGeneratingThenTheGeneratedObjectClassCarriesIt(): void
+    {
+        // Arrange
+        $schema = $this->buildSequenceSchema(
+            ['type' => 'object', 'properties' => ['item' => ['type' => 'string']]],
+            [['Collection' => ['fields' => ['item' => [static::buildSequentiallyConstraint()]]]]],
+        );
+        $generator = $this->createClassGeneratorWithMapper($this->createValidationGroupMapper(static::SEQUENTIAL_VALIDATION_GROUP));
+
+        // Act
+        $result = $generator->generateAll($schema, 'Storefront');
+
+        // Assert
+        $this->assertStringContainsString('#[Assert\\Valid(' . static::SEQUENTIAL_GROUPS_ARGUMENT . ')]', $result->getMainClassCode());
+        $this->assertStringContainsString(
+            '#[Assert\\Sequentially(' . static::SEQUENTIALLY_ARGUMENTS . ')]',
+            $result->getNestedObjectClasses()['SequencesValueStorefrontObject'],
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $valueProperty
+     * @param array<mixed> $valueConstraints
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildSequenceSchema(array $valueProperty, array $valueConstraints): array
+    {
+        return [
+            'name' => 'Sequences',
+            'properties' => ['value' => $valueProperty],
+            'validation' => ['patch' => ['value' => $valueConstraints]],
+            'operations' => ['Patch' => []],
+        ];
+    }
+
+    /**
+     * @return array<string, array<string, array<mixed>>>
+     */
+    protected static function buildSequentiallyConstraint(): array
+    {
+        return ['Sequentially' => ['constraints' => [['Type' => ['type' => 'numeric']], ['PositiveOrZero' => null]]]];
     }
 }

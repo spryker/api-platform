@@ -73,6 +73,10 @@ class ConstraintFormatter
 
     protected const string OPTIONAL_PAYLOAD_VALUE = 'optional';
 
+    protected const string SEQUENTIALLY_CONSTRAINT = 'Sequentially';
+
+    protected const string CONSTRAINTS_OPTION_KEY = 'constraints';
+
     protected const string OPTIONAL_PAYLOAD_SUFFIX = ", payload: ['" . self::OPTIONAL_PAYLOAD_KEY . "' => '" . self::OPTIONAL_PAYLOAD_VALUE . "']";
 
     /**
@@ -88,7 +92,51 @@ class ConstraintFormatter
      */
     public function generateConstraintAttributeWithOptionalPayload(mixed $constraint, array $groups): string
     {
+        if ($this->isSequentiallyConstraint($constraint)) {
+            return $this->formatConstraintAttribute($this->markNestedConstraintsOptional($constraint), $groups, '');
+        }
+
         return $this->formatConstraintAttribute($constraint, $groups, static::OPTIONAL_PAYLOAD_SUFFIX);
+    }
+
+    protected function isSequentiallyConstraint(mixed $constraint): bool
+    {
+        return is_array($constraint)
+            && array_key_first($constraint) === static::SEQUENTIALLY_CONSTRAINT
+            && is_array($constraint[static::SEQUENTIALLY_CONSTRAINT][static::CONSTRAINTS_OPTION_KEY] ?? null);
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $sequentiallyConstraint
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    protected function markNestedConstraintsOptional(array $sequentiallyConstraint): array
+    {
+        $options = $sequentiallyConstraint[static::SEQUENTIALLY_CONSTRAINT];
+        $options[static::CONSTRAINTS_OPTION_KEY] = array_map(
+            fn (mixed $nestedConstraint): mixed => $this->markConstraintOptional($nestedConstraint),
+            $options[static::CONSTRAINTS_OPTION_KEY],
+        );
+
+        return [static::SEQUENTIALLY_CONSTRAINT => $options];
+    }
+
+    protected function markConstraintOptional(mixed $constraint): mixed
+    {
+        if (is_string($constraint)) {
+            $constraint = [$constraint => []];
+        }
+
+        if (!is_array($constraint)) {
+            return $constraint;
+        }
+
+        $constraintName = (string)array_key_first($constraint);
+        $options = is_array($constraint[$constraintName]) ? $constraint[$constraintName] : [];
+        $options[static::PAYLOAD_OPTION_KEY] ??= [];
+
+        return [$constraintName => $this->mergeOptionalPayload($options)];
     }
 
     /**
@@ -178,7 +226,7 @@ class ConstraintFormatter
 
         foreach ($options as $key => $value) {
             if (is_array($value)) {
-                if ($key === 'constraints' && in_array($constraintName, static::COMPOSITE_CONSTRAINTS_WITH_CONSTRAINTS_PARAMETER, true)) {
+                if ($key === static::CONSTRAINTS_OPTION_KEY && in_array($constraintName, static::COMPOSITE_CONSTRAINTS_WITH_CONSTRAINTS_PARAMETER, true)) {
                     $formattedConstraints = $this->formatNestedConstraints($value, $groups);
                     $parts[] = sprintf('%s: %s', $key, $formattedConstraints);
 
@@ -319,7 +367,7 @@ class ConstraintFormatter
             if (is_array($constraint) && (isset($constraint['Optional']) || isset($constraint['Required']))) {
                 $wrapperName = isset($constraint['Optional']) ? 'Optional' : 'Required';
                 $innerConfig = $constraint[$wrapperName];
-                $innerConstraints = $innerConfig['constraints'] ?? [];
+                $innerConstraints = $innerConfig[static::CONSTRAINTS_OPTION_KEY] ?? [];
                 $formattedInner = $this->formatNestedConstraints($innerConstraints, $groups);
 
                 return sprintf('new Assert\%s(%s)', $wrapperName, $formattedInner);

@@ -18,8 +18,10 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Collection;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Sequentially;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Validation;
 
 /**
  * Auto-generated group annotations
@@ -33,6 +35,8 @@ use Symfony\Component\Validator\ConstraintViolationList;
  */
 class OptionalFieldFilteringValidateProviderTest extends Unit
 {
+    public const array OPTIONAL_PAYLOAD = ['source' => 'optional'];
+
     protected const string NOT_BLANK_MESSAGE = 'This value should not be blank.';
 
     /**
@@ -168,6 +172,35 @@ class OptionalFieldFilteringValidateProviderTest extends Unit
         ];
     }
 
+    public function testGivenAnAbsentOptionalFieldWhoseRuleRunsInsideSequentiallyWhenValidationFailsThenTheViolationIsDropped(): void
+    {
+        // Arrange
+        $resource = new class {
+            #[Sequentially(constraints: [new NotBlank(payload: OptionalFieldFilteringValidateProviderTest::OPTIONAL_PAYLOAD)])]
+            public ?string $value = null;
+        };
+        $violationList = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator()->validate($resource);
+        $decorated = $this->createMock(ProviderInterface::class);
+        $decorated->method('provide')->willReturnCallback(
+            static function (Post $operation) use ($violationList, $resource): object {
+                if ($operation->canValidate() === false) {
+                    return $resource;
+                }
+
+                throw new ValidationException($violationList);
+            },
+        );
+        $provider = new OptionalFieldFilteringValidateProvider($decorated);
+        $context = ['request' => $this->createRequest(['data' => ['attributes' => ['idCart' => 'cart-uuid']]])];
+
+        // Act
+        $result = $provider->provide(new Post(), [], $context);
+
+        // Assert
+        $this->assertCount(1, $violationList);
+        $this->assertSame($resource, $result);
+    }
+
     public function testGivenNonJsonApiBodyWhenValidationFailsThenRethrowsUntouched(): void
     {
         // Arrange
@@ -216,7 +249,7 @@ class OptionalFieldFilteringValidateProviderTest extends Unit
             $constraint = $this->createConstraint($violation['code'] ?? null);
 
             if ($violation['optional']) {
-                $constraint->payload = ['source' => 'optional'];
+                $constraint->payload = static::OPTIONAL_PAYLOAD;
             }
 
             $constraintViolations[] = new ConstraintViolation(

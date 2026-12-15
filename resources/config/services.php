@@ -134,6 +134,7 @@ use Spryker\ApiPlatform\State\TranslatingErrorProvider;
 use Spryker\ApiPlatform\Translation\ApiCsvFileLoader;
 use Spryker\ApiPlatform\Validation\BoolValidationErrorAugmenter;
 use Spryker\ApiPlatform\Validation\Constraint\StrictBooleanValidator;
+use Spryker\ApiPlatform\Validation\DeclaredTypeDenormalizationViolationFactory;
 use Spryker\ApiPlatform\Validation\DenormalizationErrorMatcher;
 use Spryker\ApiPlatform\Validation\NestedObjectDenormalizationViolationFactory;
 use Spryker\ApiPlatform\Validation\NestedObjectValidationErrorAugmenter;
@@ -562,6 +563,11 @@ return static function (ContainerConfigurator $container): void {
 
     if (interface_exists(DenormalizationViolationFactoryInterface::class)) {
         $services->set(NestedObjectDenormalizationViolationFactory::class)
+            ->autoconfigure(false)
+            ->decorate('api_platform.state.denormalization_violation_factory', null, 0, ContainerInterface::IGNORE_ON_INVALID_REFERENCE)
+            ->arg('$decorated', service('.inner'));
+
+        $services->set(DeclaredTypeDenormalizationViolationFactory::class)
             ->autoconfigure(false)
             ->decorate('api_platform.state.denormalization_violation_factory', null, 0, ContainerInterface::IGNORE_ON_INVALID_REFERENCE)
             ->arg('$decorated', service('.inner'));

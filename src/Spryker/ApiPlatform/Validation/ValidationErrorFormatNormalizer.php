@@ -30,7 +30,9 @@ class ValidationErrorFormatNormalizer
      * Matches a validation detail that begins with a `property: ` prefix, where the property may be a
      * plain name, a Symfony bracket path (`parent[child][0]`) or a dotted cascade path (`parent.child`).
      */
-    protected const string REGEX_DETAIL_PROPERTY_PREFIX = '/^[\w\[\].]+: /';
+    protected const string REGEX_DETAIL_PROPERTY_PREFIX = '/^(?<path>(?:\w+|\[[^\]\n]*\])(?:\[[^\]\n]*\]|\.\w+)*): /';
+
+    protected const string REGEX_GROUP_PATH = 'path';
 
     public function __construct(protected TranslatorInterface $translator)
     {
@@ -46,58 +48,63 @@ class ValidationErrorFormatNormalizer
      */
     public function normalize(array $errors, ?array $submittedFields): ?array
     {
-        // Check if errors need reformatting: single error with "property: message" format.
-        // Property may be a nested path produced by Collection/All constraints, e.g.
-        // `parent[child][0][leaf]` (bracket notation) or, when the nested property is a typed
-        // value object validated via an `Assert\Valid` cascade, dot notation `parent.child` —
-        // accept word characters, bracket-segment and dot notation.
-        if (count($errors) !== 1) {
+        if (!$this->isConcatenatedPropertyDetail($errors)) {
             return null;
         }
 
-        $detail = $errors[0]['detail'] ?? '';
-
-        if (!is_string($detail) || $detail === '' || !preg_match(static::REGEX_DETAIL_PROPERTY_PREFIX, $detail)) {
-            return null;
-        }
-
-        $lines = array_filter(explode("\n", $detail), static fn (string $line): bool => $line !== '');
+        $lines = array_filter(explode("\n", $errors[0]['detail']), static fn (string $line): bool => $line !== '');
         $normalizedErrors = [];
 
         foreach ($lines as $line) {
-            $colonPos = strpos($line, ': ');
-            $fieldName = $colonPos !== false ? substr($line, 0, $colonPos) : null;
-            $message = $colonPos !== false ? substr($line, $colonPos + 2) : $line;
-
-            if ($fieldName !== null) {
-                // Convert Symfony's bracket path notation `parent[child][0]` to Spryker's
-                // dot notation `parent.child.0` to match legacy Glue REST error format.
-                $fieldName = $this->normalizePropertyPath($fieldName);
-            }
-
-            // Detect missing fields: "not blank/null" errors for fields not submitted in the request.
-            // Only top-level fields are considered submitted — nested paths bypass this check.
-            if (
-                $fieldName !== null
-                && $submittedFields !== null
-                && !str_contains($fieldName, '.')
-                && !in_array($fieldName, $submittedFields, true)
-            ) {
-                $message = $this->translateValidationMessage(static::MESSAGE_TEMPLATE_FIELD_MISSING);
-            }
-
-            $formattedDetail = $fieldName !== null
-                ? sprintf('%s => %s', $fieldName, $message)
-                : $message;
-
             $normalizedErrors[] = [
                 'code' => static::ERROR_CODE_VALIDATION,
                 'status' => Response::HTTP_UNPROCESSABLE_ENTITY,
-                'detail' => $formattedDetail,
+                'detail' => $this->formatDetailLine($line, $submittedFields),
             ];
         }
 
         return $normalizedErrors;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $errors
+     */
+    protected function isConcatenatedPropertyDetail(array $errors): bool
+    {
+        if (count($errors) !== 1) {
+            return false;
+        }
+
+        $detail = $errors[0]['detail'] ?? null;
+
+        return is_string($detail) && preg_match(static::REGEX_DETAIL_PROPERTY_PREFIX, $detail) === 1;
+    }
+
+    /**
+     * @param array<string>|null $submittedFields
+     */
+    protected function formatDetailLine(string $line, ?array $submittedFields): string
+    {
+        if (!preg_match(static::REGEX_DETAIL_PROPERTY_PREFIX, $line, $matches)) {
+            return $line;
+        }
+
+        $fieldName = $this->normalizePropertyPath($matches[static::REGEX_GROUP_PATH]);
+        $message = substr($line, strlen($matches[0]));
+
+        if ($this->isUnsubmittedTopLevelField($fieldName, $submittedFields)) {
+            $message = $this->translateValidationMessage(static::MESSAGE_TEMPLATE_FIELD_MISSING);
+        }
+
+        return $fieldName . ' => ' . $message;
+    }
+
+    /**
+     * @param array<string>|null $submittedFields
+     */
+    protected function isUnsubmittedTopLevelField(string $fieldName, ?array $submittedFields): bool
+    {
+        return $submittedFields !== null && !str_contains($fieldName, '.') && !in_array($fieldName, $submittedFields, true);
     }
 
     /**

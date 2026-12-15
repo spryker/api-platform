@@ -11,6 +11,7 @@ namespace Spryker\ApiPlatform\Validation;
 
 use ReflectionProperty;
 use Symfony\Component\Validator\Constraint;
+use Symfony\Component\Validator\Constraints\Sequentially;
 use Throwable;
 
 /**
@@ -62,9 +63,21 @@ class ValidationConstraintReader
                 continue;
             }
 
-            $constraints[] = $constraint;
+            array_push($constraints, ...$this->expandSequentialConstraint($constraint));
         }
 
         return $constraints;
+    }
+
+    /**
+     * @return array<\Symfony\Component\Validator\Constraint>
+     */
+    protected function expandSequentialConstraint(Constraint $constraint): array
+    {
+        if (!$constraint instanceof Sequentially) {
+            return [$constraint];
+        }
+
+        return $constraint->constraints instanceof Constraint ? [$constraint->constraints] : $constraint->constraints;
     }
 }
