@@ -56,6 +56,7 @@ class ApiPlatformRelationshipResolver implements ApiPlatformRelationshipResolver
         protected ContainerInterface $providerLocator,
         protected ContainerInterface $resolverLocator,
         protected ContainerInterface $iriConverterLocator,
+        protected RelationshipAccessCheckerInterface $relationshipAccessChecker,
     ) {
     }
 
@@ -618,7 +619,7 @@ class ApiPlatformRelationshipResolver implements ApiPlatformRelationshipResolver
                 $config['uri_variable_mappings'],
             );
 
-            if ($uriVariables === null) {
+            if ($uriVariables === null || !$this->isRelationshipGranted($config, $uriVariables, $context)) {
                 continue;
             }
 
@@ -663,7 +664,7 @@ class ApiPlatformRelationshipResolver implements ApiPlatformRelationshipResolver
                 $config['uri_variable_mappings'],
             );
 
-            if ($uriVariables === null) {
+            if ($uriVariables === null || !$this->isRelationshipGranted($config, $uriVariables, $context)) {
                 $this->trackPerItemData($config, $mainResource, []);
 
                 continue;
@@ -678,6 +679,22 @@ class ApiPlatformRelationshipResolver implements ApiPlatformRelationshipResolver
         }
 
         return $allRelatedResources;
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     * @param array<string, mixed> $uriVariables
+     * @param array<string, mixed> $context
+     */
+    protected function isRelationshipGranted(array $config, array $uriVariables, array $context): bool
+    {
+        foreach ($this->expandArrayUriVariables($uriVariables) as $singleUriVariables) {
+            if (!$this->relationshipAccessChecker->isGranted($config, $singleUriVariables, $context)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

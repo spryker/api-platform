@@ -16,6 +16,7 @@ use Psr\Container\ContainerInterface;
 use RuntimeException;
 use Spryker\ApiPlatform\Provider\RelationshipProvider;
 use Spryker\ApiPlatform\Relationship\ApiPlatformRelationshipResolver;
+use Spryker\ApiPlatform\Relationship\RelationshipAccessCheckerInterface;
 use SprykerTest\ApiPlatform\ApiIntegrationTester;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -63,7 +64,7 @@ class RelationshipEdgeCasesTest extends Unit
         $request = new Request(['include' => 'addresses']);
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new Get(shortName: 'customers');
@@ -109,7 +110,7 @@ class RelationshipEdgeCasesTest extends Unit
         $request = new Request(['include' => 'addresses']);
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new Get(shortName: 'customers');
@@ -140,7 +141,7 @@ class RelationshipEdgeCasesTest extends Unit
         $request = new Request(['include' => 'addresses']);
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver([], $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver([], $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new Get(shortName: 'customers');
@@ -167,7 +168,7 @@ class RelationshipEdgeCasesTest extends Unit
 
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver([], $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver([], $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new Get(shortName: 'customers');
@@ -213,7 +214,7 @@ class RelationshipEdgeCasesTest extends Unit
 
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new Get(shortName: 'customers');
@@ -257,7 +258,7 @@ class RelationshipEdgeCasesTest extends Unit
         $request = new Request(['include' => 'addresses']);
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new Get(shortName: 'customers');
@@ -286,7 +287,7 @@ class RelationshipEdgeCasesTest extends Unit
         $request = new Request(['include' => '']);
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver([], $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver([], $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new Get(shortName: 'customers');
@@ -332,7 +333,7 @@ class RelationshipEdgeCasesTest extends Unit
         $request = new Request(['include' => 'addresses']);
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new Get(shortName: 'customers');
@@ -343,5 +344,10 @@ class RelationshipEdgeCasesTest extends Unit
 
         // Assert
         $this->assertSame($mainResource, $result);
+    }
+
+    protected function createGrantingAccessChecker(): RelationshipAccessCheckerInterface
+    {
+        return $this->createConfiguredMock(RelationshipAccessCheckerInterface::class, ['isGranted' => true]);
     }
 }

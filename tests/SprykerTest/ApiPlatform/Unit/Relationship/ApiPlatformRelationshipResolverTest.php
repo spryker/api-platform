@@ -15,6 +15,7 @@ use Codeception\Test\Unit;
 use Psr\Container\ContainerInterface;
 use Spryker\ApiPlatform\Provider\BatchLoadableProviderInterface;
 use Spryker\ApiPlatform\Relationship\ApiPlatformRelationshipResolver;
+use Spryker\ApiPlatform\Relationship\RelationshipAccessCheckerInterface;
 use SprykerTest\ApiPlatform\ApiUnitTester;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -35,7 +36,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
     public function testGivenNoIncludeParameterWhenParsingIncludeParameterThenReturnsEmptyArray(): void
     {
         // Arrange
-        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $context = ['request' => new Request()];
 
         // Act
@@ -48,7 +49,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
     public function testGivenSingleIncludeParameterWhenParsingIncludeParameterThenReturnsSingleValue(): void
     {
         // Arrange
-        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $request = new Request(['include' => 'addresses']);
         $context = ['request' => $request];
 
@@ -62,7 +63,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
     public function testGivenMultipleIncludeParameterWhenParsingIncludeParameterThenReturnsMultipleValues(): void
     {
         // Arrange
-        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $request = new Request(['include' => 'addresses,orders,wishlists']);
         $context = ['request' => $request];
 
@@ -76,7 +77,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
     public function testGivenNestedIncludeParameterWhenParsingIncludeParameterThenFlattensNestedIncludes(): void
     {
         // Arrange
-        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $request = new Request(['include' => 'addresses.country,orders.items']);
         $context = ['request' => $request];
 
@@ -90,7 +91,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
     public function testGivenMixedIncludesWhenParsingIncludeParameterThenReturnsAllIncludesFlattened(): void
     {
         // Arrange
-        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $request = new Request(['include' => 'addresses,orders.items,wishlists']);
         $context = ['request' => $request];
 
@@ -104,7 +105,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
     public function testGivenNoRequestInContextWhenParsingIncludeParameterThenReturnsEmptyArray(): void
     {
         // Arrange
-        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $context = [];
 
         // Act
@@ -117,7 +118,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
     public function testGivenNoRelationshipConfigWhenResolvingRelationshipsThenReturnsEmptyArray(): void
     {
         // Arrange
-        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver([], $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $mainResources = [(object)['id' => 1]];
 
         // Act
@@ -164,7 +165,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
             ],
         ];
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
 
         // Act
         $result = $resolver->resolveRelationships('customers', [$mainResource], ['addresses'], []);
@@ -194,7 +195,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
             ],
         ];
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
 
         // Act
         $result = $resolver->resolveRelationships('customers', [$mainResource], ['addresses'], []);
@@ -232,7 +233,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
             ],
         ];
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
 
         // Act
         $result = $resolver->resolveRelationships('customers', [$mainResource1, $mainResource2], ['addresses'], []);
@@ -269,7 +270,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
             ],
         ];
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
 
         // Act
         $result = $resolver->resolveRelationships('customers', [$mainResource], ['addresses'], []);
@@ -311,7 +312,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
             ],
         ];
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
 
         // Act
         $result = $resolver->resolveRelationships('customers', [$mainResourceWithNull, $mainResourceWithValue], ['addresses'], []);
@@ -357,7 +358,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
             ],
         ];
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
 
         // Act
         $result = $resolver->resolveRelationships('customers', [$mainResourceWithNull, $mainResourceWithValue], ['addresses'], []);
@@ -405,7 +406,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
             ],
         ];
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
 
         // Act
         $result = $resolver->resolveRelationships('customers', [$mainResource1, $mainResource2], ['addresses'], []);
@@ -441,7 +442,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
             ],
         ];
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
 
         // Act
         $result1 = $resolver->resolveRelationships('customers', [$mainResource], ['addresses'], []);
@@ -460,7 +461,7 @@ class ApiPlatformRelationshipResolverTest extends Unit
 
         $relationships = [];
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $this->createMock(ContainerInterface::class), $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
 
         // Act
         $result = $resolver->resolveRelationships(
@@ -472,5 +473,10 @@ class ApiPlatformRelationshipResolverTest extends Unit
 
         // Assert
         $this->assertSame([], $result);
+    }
+
+    protected function createGrantingAccessChecker(): RelationshipAccessCheckerInterface
+    {
+        return $this->createConfiguredMock(RelationshipAccessCheckerInterface::class, ['isGranted' => true]);
     }
 }

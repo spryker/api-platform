@@ -11,6 +11,9 @@ namespace Spryker\ApiPlatform\DependencyInjection\Compiler;
 
 use SplFileInfo;
 use Spryker\ApiPlatform\Relationship\ApiPlatformRelationshipResolver;
+use Spryker\ApiPlatform\Relationship\RelationshipAccessChecker;
+use Spryker\ApiPlatform\Utility\ApiTypeNormalizer;
+use Spryker\ApiPlatform\Utility\ResourceNameNormalizer;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -30,10 +33,12 @@ use Symfony\Component\DependencyInjection\Reference;
  */
 class RelationshipConfigurationPass implements CompilerPassInterface
 {
+    protected const string GENERATED_RESOURCE_CLASS_PATTERN = 'Generated\\Api\\%2$s\\%1$s%2$sResource';
+
     /**
      * Global index mapping resource identifiers to their provider and shortName.
      *
-     * @var array<string, array{provider: string, shortName: string}>
+     * @var array<string, array{provider: string, shortName: string, resourceClass: string|null}>
      */
     protected array $providerIndex = [];
 
@@ -65,7 +70,7 @@ class RelationshipConfigurationPass implements CompilerPassInterface
         foreach ($apiTypes as $apiType) {
             $schemaFiles = $this->schemaFileDiscovery->findSchemaFiles($sourceDirectories, $apiType);
 
-            $this->buildProviderIndex($schemaFiles);
+            $this->buildProviderIndex($schemaFiles, $apiType);
 
             foreach ($schemaFiles as $schemaFile) {
                 $relationshipConfigs = $this->extractRelationshipsFromSchema($schemaFile, $container);
@@ -94,7 +99,7 @@ class RelationshipConfigurationPass implements CompilerPassInterface
      *
      * @param array<\SplFileInfo> $schemaFiles
      */
-    protected function buildProviderIndex(array $schemaFiles): void
+    protected function buildProviderIndex(array $schemaFiles, string $apiType): void
     {
         $this->providerIndex = [];
 
@@ -108,7 +113,7 @@ class RelationshipConfigurationPass implements CompilerPassInterface
             $resourceDefinitions = $this->schemaFileDiscovery->extractResourceDefinitions($schema);
 
             foreach ($resourceDefinitions as $resourceDefinition) {
-                $this->indexResourceProvider($resourceDefinition);
+                $this->indexResourceProvider($resourceDefinition, $apiType);
             }
         }
     }
@@ -118,7 +123,7 @@ class RelationshipConfigurationPass implements CompilerPassInterface
      *
      * @param array<string, mixed> $resource
      */
-    protected function indexResourceProvider(array $resource): void
+    protected function indexResourceProvider(array $resource, string $apiType): void
     {
         $provider = $resource['provider'] ?? null;
 
@@ -134,6 +139,7 @@ class RelationshipConfigurationPass implements CompilerPassInterface
         $indexEntry = [
             'provider' => $provider,
             'shortName' => is_string($resolvedShortName) ? $resolvedShortName : '',
+            'resourceClass' => is_string($name) ? $this->buildGeneratedResourceClassName($name, $apiType) : null,
         ];
 
         if (is_string($name)) {
@@ -311,6 +317,8 @@ class RelationshipConfigurationPass implements CompilerPassInterface
                 'relationship_name' => $relationshipName,
                 'target_resource_type' => $targetEntry['shortName'],
                 'provider_service_id' => $targetEntry['provider'],
+                RelationshipAccessChecker::CONFIG_KEY_TARGET_RESOURCE_CLASS => $targetEntry['resourceClass'],
+                RelationshipAccessChecker::CONFIG_KEY_TARGET_URI_TEMPLATE => is_string($include['uriTemplate'] ?? null) ? $include['uriTemplate'] : null,
                 'uri_variable_mappings' => $uriVariableMappings,
                 'auto_include' => (bool)($include['autoInclude'] ?? false),
                 'auto_include_max_depth' => (int)($include['autoIncludeMaxDepth'] ?? PHP_INT_MAX),
@@ -322,11 +330,20 @@ class RelationshipConfigurationPass implements CompilerPassInterface
     /**
      * Finds a target resource entry from the global provider index.
      *
-     * @return array{provider: string, shortName: string}|null
+     * @return array{provider: string, shortName: string, resourceClass: string|null}|null
      */
     protected function findTargetResourceEntry(string $targetResource): ?array
     {
         return $this->providerIndex[$targetResource] ?? null;
+    }
+
+    protected function buildGeneratedResourceClassName(string $resourceName, string $apiType): string
+    {
+        return sprintf(
+            static::GENERATED_RESOURCE_CLASS_PATTERN,
+            ResourceNameNormalizer::normalize($resourceName),
+            ApiTypeNormalizer::normalizeForGeneration($apiType),
+        );
     }
 
     /**

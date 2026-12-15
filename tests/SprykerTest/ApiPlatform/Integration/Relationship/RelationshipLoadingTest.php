@@ -16,6 +16,7 @@ use Codeception\Test\Unit;
 use Psr\Container\ContainerInterface;
 use Spryker\ApiPlatform\Provider\RelationshipProvider;
 use Spryker\ApiPlatform\Relationship\ApiPlatformRelationshipResolver;
+use Spryker\ApiPlatform\Relationship\RelationshipAccessCheckerInterface;
 use SprykerTest\ApiPlatform\ApiIntegrationTester;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -31,6 +32,22 @@ use Symfony\Component\HttpFoundation\Request;
  */
 class RelationshipLoadingTest extends Unit
 {
+    protected const string SKU_GRANTED = '066_23294028';
+
+    protected const string SKU_DENIED = '067_24241408';
+
+    protected const string URI_VARIABLE_SKU = 'concreteProductSku';
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected const array PRICES_RELATIONSHIP_CONFIG = [
+        'relationship_name' => 'prices',
+        'target_resource_type' => 'prices',
+        'provider_service_id' => 'PricesProvider',
+        'uri_variable_mappings' => ['sku' => self::URI_VARIABLE_SKU],
+    ];
+
     protected ApiIntegrationTester $tester;
 
     public function testGivenIncludeParameterWhenProvidingResourceThenRelationshipsAreLoaded(): void
@@ -78,7 +95,7 @@ class RelationshipLoadingTest extends Unit
         $request = new Request(['include' => 'addresses']);
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new Get(shortName: 'customers');
@@ -93,6 +110,62 @@ class RelationshipLoadingTest extends Unit
         $storedRelationships = $request->attributes->get('_spryker_resolved_relationships', []);
         $this->assertArrayHasKey('addresses', $storedRelationships);
         $this->assertSame([$relatedResource], $storedRelationships['addresses']);
+    }
+
+    public function testGivenTargetSecurityDeniesAccessWhenProvidingResourceThenRelationshipIsNotLoaded(): void
+    {
+        // Arrange
+        $mainResource = (object)['sku' => static::SKU_GRANTED, 'prices' => null];
+        $relatedProvider = $this->createMock(ProviderInterface::class);
+        $relatedProvider->expects($this->never())->method('provide');
+        $request = new Request(['include' => 'prices']);
+        $decorator = $this->createRelationshipProviderWithAccessChecker($mainResource, $relatedProvider, false);
+
+        // Act
+        $result = $decorator->provide(new Get(shortName: 'products'), [], ['request' => $request]);
+
+        // Assert
+        $this->assertSame($mainResource, $result);
+        $this->assertSame([], $request->attributes->get('_spryker_resolved_relationships', [])['prices'] ?? []);
+    }
+
+    public function testGivenTargetSecurityGrantsAccessWhenProvidingResourceThenRelationshipIsLoaded(): void
+    {
+        // Arrange
+        $mainResource = (object)['sku' => static::SKU_GRANTED, 'prices' => null];
+        $relatedResource = (object)['grossAmount' => 39353];
+        $relatedProvider = $this->createMock(ProviderInterface::class);
+        $relatedProvider->expects($this->once())->method('provide')->willReturn([$relatedResource]);
+        $request = new Request(['include' => 'prices']);
+        $decorator = $this->createRelationshipProviderWithAccessChecker($mainResource, $relatedProvider, true);
+
+        // Act
+        $decorator->provide(new Get(shortName: 'products'), [], ['request' => $request]);
+
+        // Assert
+        $this->assertSame([$relatedResource], $request->attributes->get('_spryker_resolved_relationships', [])['prices']);
+    }
+
+    public function testGivenArrayUriVariableWhenOneTargetIsDeniedThenRelationshipIsNotLoaded(): void
+    {
+        // Arrange
+        $mainResource = (object)['sku' => [static::SKU_GRANTED, static::SKU_DENIED], 'prices' => null];
+        $relatedProvider = $this->createMock(ProviderInterface::class);
+        $relatedProvider->expects($this->never())->method('provide');
+        $accessChecker = $this->createMock(RelationshipAccessCheckerInterface::class);
+        $accessChecker->expects($this->exactly(2))
+            ->method('isGranted')
+            ->willReturnCallback(
+                fn (array $config, array $uriVariables): bool => $uriVariables[static::URI_VARIABLE_SKU] === static::SKU_GRANTED,
+            );
+        $request = new Request(['include' => 'prices']);
+        $decorator = $this->createRelationshipProvider($mainResource, $relatedProvider, $accessChecker);
+
+        // Act
+        $decorator->provide(new Get(shortName: 'products'), [], ['request' => $request]);
+
+        // Assert
+        $this->assertSame([], $request->attributes->get('_spryker_resolved_relationships', [])['prices'] ?? []);
     }
 
     public function testGivenNoIncludeParameterWhenProvidingResourceThenNoRelationshipsAreLoaded(): void
@@ -112,7 +185,7 @@ class RelationshipLoadingTest extends Unit
         $request = new Request();
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver([], $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver([], $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new Get(shortName: 'customers');
@@ -179,7 +252,7 @@ class RelationshipLoadingTest extends Unit
         $request = new Request(['include' => 'addresses,orders']);
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new Get(shortName: 'customers');
@@ -213,7 +286,7 @@ class RelationshipLoadingTest extends Unit
         $request = new Request(['include' => 'nonexistent']);
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver([], $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver([], $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new Get(shortName: 'customers');
@@ -269,7 +342,7 @@ class RelationshipLoadingTest extends Unit
         $request = new Request(['include' => 'addresses']);
         $resolverLocator = $this->createMock(ContainerInterface::class);
 
-        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class));
+        $resolver = new ApiPlatformRelationshipResolver($relationships, $providerLocator, $resolverLocator, $this->createMock(ContainerInterface::class), $this->createGrantingAccessChecker());
         $decorator = new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
 
         $operation = new GetCollection(shortName: 'customers');
@@ -285,5 +358,52 @@ class RelationshipLoadingTest extends Unit
         // The implementation only assigns relationships when result is a single object
         $this->assertFalse(property_exists($resource1, 'addresses'));
         $this->assertFalse(property_exists($resource2, 'addresses'));
+    }
+
+    /**
+     * @param \ApiPlatform\State\ProviderInterface<object> $relatedProvider
+     */
+    protected function createRelationshipProviderWithAccessChecker(
+        object $mainResource,
+        ProviderInterface $relatedProvider,
+        bool $isAccessGranted,
+    ): RelationshipProvider {
+        $accessChecker = $this->createMock(RelationshipAccessCheckerInterface::class);
+        $accessChecker->expects($this->once())
+            ->method('isGranted')
+            ->with(static::PRICES_RELATIONSHIP_CONFIG, [static::URI_VARIABLE_SKU => static::SKU_GRANTED], $this->anything())
+            ->willReturn($isAccessGranted);
+
+        return $this->createRelationshipProvider($mainResource, $relatedProvider, $accessChecker);
+    }
+
+    /**
+     * @param \ApiPlatform\State\ProviderInterface<object> $relatedProvider
+     */
+    protected function createRelationshipProvider(
+        object $mainResource,
+        ProviderInterface $relatedProvider,
+        RelationshipAccessCheckerInterface $accessChecker,
+    ): RelationshipProvider {
+        $providerLocator = $this->createMock(ContainerInterface::class);
+        $providerLocator->method('has')->willReturn(true);
+        $providerLocator->method('get')->willReturn($relatedProvider);
+        $innerProvider = $this->createMock(ProviderInterface::class);
+        $innerProvider->method('provide')->willReturn($mainResource);
+
+        $resolver = new ApiPlatformRelationshipResolver(
+            ['products.prices' => static::PRICES_RELATIONSHIP_CONFIG],
+            $providerLocator,
+            $this->createMock(ContainerInterface::class),
+            $this->createMock(ContainerInterface::class),
+            $accessChecker,
+        );
+
+        return new RelationshipProvider($innerProvider, $resolver, $this->createMock(ContainerInterface::class));
+    }
+
+    protected function createGrantingAccessChecker(): RelationshipAccessCheckerInterface
+    {
+        return $this->createConfiguredMock(RelationshipAccessCheckerInterface::class, ['isGranted' => true]);
     }
 }

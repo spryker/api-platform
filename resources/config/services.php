@@ -75,6 +75,7 @@ use Spryker\ApiPlatform\Processor\RelationshipProcessor;
 use Spryker\ApiPlatform\Provider\RelationshipProvider;
 use Spryker\ApiPlatform\Relationship\ApiPlatformRelationshipResolver;
 use Spryker\ApiPlatform\Relationship\ApiPlatformRelationshipResolverInterface;
+use Spryker\ApiPlatform\Relationship\RelationshipAccessChecker;
 use Spryker\ApiPlatform\ResponseTransform\CollectionMetaTransform;
 use Spryker\ApiPlatform\ResponseTransform\JsonApiRelationshipNormalizerTransform;
 use Spryker\ApiPlatform\ResponseTransform\JsonApiResolvedRelationshipTransform;
@@ -532,7 +533,15 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$relationships', param('api_platform.relationships'))
         ->arg('$providerLocator', service_locator([]))
         ->arg('$resolverLocator', service_locator([]))
-        ->arg('$iriConverterLocator', service_locator(['iriConverter' => service('api_platform.iri_converter')]));
+        ->arg('$iriConverterLocator', service_locator(['iriConverter' => service('api_platform.iri_converter')]))
+        ->arg('$relationshipAccessChecker', service(RelationshipAccessChecker::class));
+
+    $services->set(RelationshipAccessChecker::class)
+        ->args([
+            service('api_platform.metadata.resource.metadata_collection_factory'),
+            service('request_stack'),
+            service('api_platform.security.resource_access_checker')->nullOnInvalid(),
+        ]);
 
     $services->alias(ApiPlatformRelationshipResolverInterface::class, ApiPlatformRelationshipResolver::class);
 

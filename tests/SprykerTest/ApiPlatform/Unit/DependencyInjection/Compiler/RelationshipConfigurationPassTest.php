@@ -15,6 +15,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Spryker\ApiPlatform\DependencyInjection\Compiler\RelationshipConfigurationPass;
 use Spryker\ApiPlatform\Relationship\ApiPlatformRelationshipResolver;
+use Spryker\ApiPlatform\Relationship\RelationshipAccessChecker;
 use SprykerTest\ApiPlatform\ApiUnitTester;
 use stdClass;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
@@ -196,6 +197,47 @@ class RelationshipConfigurationPassTest extends Unit
 
         $this->assertTrue($this->scopedResolverLocatorHasReference($container, static::EXISTING_RESOLVER_CLASS));
         $this->assertFalse($this->scopedResolverLocatorHasReference($container, static::MISSING_RESOLVER_CLASS));
+    }
+
+    public function testGivenProviderBasedIncludeWhenProcessingThenTargetResourceClassAndUriTemplateAreStored(): void
+    {
+        // Arrange
+        $this->writeSchema('products.resource.yml', [
+            'resource' => [
+                'name' => 'Products',
+                'shortName' => 'products',
+                'provider' => 'App\\Provider\\ProductsProvider',
+                'includes' => [
+                    [
+                        'relationshipName' => 'product-prices',
+                        'targetResource' => 'ProductPrices',
+                        'uriTemplate' => '/products/{sku}/product-prices',
+                        'uriVariableMappings' => ['sku' => 'sku'],
+                    ],
+                    [
+                        'relationshipName' => 'product-labels',
+                        'targetResource' => 'ProductLabels',
+                    ],
+                ],
+            ],
+        ]);
+        $this->writeSchema('product-prices.resource.yml', [
+            'resource' => ['name' => 'ProductPrices', 'shortName' => 'product-prices', 'provider' => 'App\\Provider\\ProductPricesProvider'],
+        ]);
+        $this->writeSchema('product-labels.resource.yml', [
+            'resource' => ['name' => 'ProductLabels', 'shortName' => 'product-labels', 'provider' => 'App\\Provider\\ProductLabelsProvider'],
+        ]);
+        $container = $this->buildContainer();
+
+        // Act
+        (new RelationshipConfigurationPass())->process($container);
+
+        // Assert
+        $relationships = $container->getParameter('api_platform.relationships');
+        $this->assertSame('Generated\\Api\\Storefront\\ProductPricesStorefrontResource', $relationships['products.product-prices'][RelationshipAccessChecker::CONFIG_KEY_TARGET_RESOURCE_CLASS]);
+        $this->assertSame('/products/{sku}/product-prices', $relationships['products.product-prices'][RelationshipAccessChecker::CONFIG_KEY_TARGET_URI_TEMPLATE]);
+        $this->assertSame('Generated\\Api\\Storefront\\ProductLabelsStorefrontResource', $relationships['products.product-labels'][RelationshipAccessChecker::CONFIG_KEY_TARGET_RESOURCE_CLASS]);
+        $this->assertNull($relationships['products.product-labels'][RelationshipAccessChecker::CONFIG_KEY_TARGET_URI_TEMPLATE]);
     }
 
     protected function buildContainer(): ContainerBuilder

@@ -43,7 +43,7 @@ class EntityTagSubscriber implements EventSubscriberInterface
      */
     protected const string REQUEST_ATTRIBUTE_ETAG = '_etag';
 
-    protected const string REQUEST_ATTRIBUTE_ROUTE_PARAMS = '_route_params';
+    protected const string REQUEST_ATTRIBUTE_ROUTE_PARAMS = RequestAttribute::ROUTE_PARAMS;
 
     protected const string EXTRA_PROPERTY_ENTITY_TAG = 'entityTag';
 

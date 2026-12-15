@@ -57,6 +57,8 @@ class RequestAttribute
 
     public const string API_INCLUDED = '_api_included';
 
+    public const string ROUTE_PARAMS = '_route_params';
+
     /**
      * The links that API Platform writes to the `Link` response header.
      *
