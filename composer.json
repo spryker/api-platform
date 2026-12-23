@@ -100,6 +100,7 @@
         }
     },
     "conflict": {
+        "api-platform/metadata": ">=5.1.0",
         "spryker/glue-application": "<1.82.0",
         "spryker/serializer": "<1.1.1"
     },
